@@ -17,6 +17,7 @@ services:
       - ../data/mosquitto:/mosquitto/data
       - ./mosquitto/conf.d:/mosquitto/conf.d:ro
       - mosquitto_etc:/mosquitto/etc
+      - executor_auth:/executor
       # Динамические конфиги (bridge.conf в oauth-режиме пишет token-agent)
       - mosquitto_dynamic:/mosquitto/dynamic
       # Токены OAuth: rw — агент делает плановый refresh
@@ -27,6 +28,7 @@ services:
     environment:
       - MQTT_USER=${LOCAL_MQTT_USER:-local}
       - MQTT_PASSWORD=${LOCAL_MQTT_PASSWORD}
+      - HUB_EXECUTION_ENABLED=${HUB_EXECUTION_ENABLED:-false}
       - CLOUD_AUTH_MODE=${CLOUD_AUTH_MODE:-oauth}
       - CLOUD_MQTT_HOST=${CLOUD_MQTT_HOST:-mq.rocket-home.ru}
       - CLOUD_MQTT_PORT=${CLOUD_MQTT_PORT:-8883}
@@ -43,6 +45,22 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  executor:
+    profiles: [executor]
+    build: ./executor/
+    environment:
+      MQTT_USER: rocket-executor
+      MQTT_PASSWORD_FILE: /executor/password
+      CLOUD_LOCATION_ID: ${CLOUD_LOCATION_ID:-}
+    volumes:
+      - executor_data:/data
+      - executor_auth:/executor:ro
+    depends_on:
+      mqtt:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
 
   zigbee2mqtt:
     # Профиль zigbee включается автоматически, когда в .env указан существующий стик
@@ -91,5 +109,7 @@ services:
     logging: *default-logging
 
 volumes:
+  executor_data:
+  executor_auth:
   mosquitto_etc:
   mosquitto_dynamic:

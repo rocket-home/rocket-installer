@@ -62,6 +62,9 @@ zigbee_enabled() {
 compose_profiles() {
     local p
     p="$(env_get COMPOSE_PROFILES)"
+    if [ "$(env_get HUB_EXECUTION_ENABLED)" = true ]; then
+        p="${p:+$p,}executor"
+    fi
     if zigbee_enabled; then
         p="${p:+$p,}zigbee"
     fi

@@ -12,6 +12,11 @@ rm -f /mosquitto/conf.d/listener.conf 2>/dev/null || true
 # иначе брокер не стартует даже при allow_anonymous. conf.d обычно bind ro,
 # но без маунта include_dir на несуществующий каталог валит брокер.
 mkdir -p /mosquitto/etc /mosquitto/dynamic /mosquitto/conf.d 2>/dev/null || true
+if [ "${HUB_EXECUTION_ENABLED:-false}" = true ]; then
+    printf 'plugin /origin.so\n' >/mosquitto/dynamic/origin.conf
+else
+    rm -f /mosquitto/dynamic/origin.conf
+fi
 touch /mosquitto/etc/password
 chown root:root /mosquitto/etc/password 2>/dev/null || true
 chmod 600 /mosquitto/etc/password
@@ -26,6 +31,18 @@ if [ -n "${MQTT_USER:-}" ] && [ -n "${MQTT_PASSWORD:-}" ]; then
     chmod 600 /mosquitto/etc/password
 else
     echo "MQTT_USER/MQTT_PASSWORD не заданы — локальный пользователь не создан" >&2
+fi
+
+if [ "${HUB_EXECUTION_ENABLED:-false}" = true ]; then
+    [ "${CLOUD_AUTH_MODE:-}" = oauth ] && [ -n "${CLOUD_LOCATION_ID:-}" ] || exit 1
+    case "$MQTT_USER" in rocket-cloud|rocket-executor) exit 1;; esac
+    # Local-only, regenerable credential. Never give the executor the OAuth grant.
+    if [ ! -s /executor/password ]; then
+        (umask 077; od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > /executor/password.tmp)
+        mv /executor/password.tmp /executor/password
+    fi
+    chown 1000:1000 /executor/password
+    mosquitto_passwd -b /mosquitto/etc/password rocket-executor "$(cat /executor/password)"
 fi
 
 # НЕ вызываем upstream /docker-entrypoint.sh: он делает chown -R /mosquitto и

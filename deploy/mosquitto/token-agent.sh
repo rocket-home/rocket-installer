@@ -177,6 +177,9 @@ write_bridge_conf() { # write_bridge_conf <jwt>
     umask 077
     cat >"$BRIDGE_CONF.tmp" <<EOF
 connection rocket
+$(if [ "${HUB_EXECUTION_ENABLED:-false}" = true ]; then
+    printf 'local_clientid rocket-cloud\nlocal_username rocket-cloud\n'
+fi)
 address ${CLOUD_MQTT_HOST}:${CLOUD_MQTT_PORT}
 bridge_protocol_version ${CLOUD_BRIDGE_PROTOCOL}
 bridge_capath /etc/ssl/certs
